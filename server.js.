@@ -1,0 +1,76 @@
+
+const express = require("express");
+const cors = require("cors");
+const OpenAI = require("openai");
+
+const app = express();
+
+app.use(cors());
+app.use(express.json());
+
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY
+});
+
+// Home page
+app.get("/", (req, res) => {
+  res.send("JARVIS AI backend is online.");
+});
+
+// Existing JARVIS chat
+app.post("/chat", async (req, res) => {
+  try {
+    const { message } = req.body;
+
+    if (!message) {
+      return res.status(400).json({
+        error: "Please enter a message."
+      });
+    }
+
+    const response = await openai.responses.create({
+      model: "gpt-6.1-terra",
+      instructions: "You are JARVIS, a helpful and intelligent AI assistant.",
+      input: message
+    });
+
+    res.json({
+      reply: response.output_text
+    });
+
+  } catch (error) {
+    console.error("JARVIS ERROR:", error);
+    res.status(500).json({
+      error: error.message
+    });
+  }
+});
+
+// WhatsApp webhook verification
+app.get("/webhook", (req, res) => {
+  const mode = req.query["hub.mode"];
+  const token = req.query["hub.verify_token"];
+  const challenge = req.query["hub.challenge"];
+
+  if (
+    mode === "subscribe" &&
+    token === process.env.WHATSAPP_VERIFY_TOKEN
+  ) {
+    return res.status(200).send(challenge);
+  }
+
+  res.sendStatus(403);
+});
+
+// Receive WhatsApp messages
+app.post("/webhook", (req, res) => {
+  console.log("WhatsApp webhook received:", JSON.stringify(req.body));
+
+  res.sendStatus(200);
+});
+
+const PORT = process.env.PORT || 3000;
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log("JARVIS is online on port " + PORT);
+});
